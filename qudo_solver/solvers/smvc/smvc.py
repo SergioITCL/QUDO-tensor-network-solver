@@ -1,13 +1,6 @@
 from time import time
 
 import numpy as np
-from qudo_solver.solvers.smvc.smvc_nodes import (
-    last_tensor,
-    new_initial_tensor,
-    node_0,
-    node_grow,
-    node_intermediate,
-)
 
 from qudo_solver.auxiliar_functions import (
     estimate_tau_max,
@@ -17,6 +10,13 @@ from qudo_solver.data_generator.qudo_problem_generator import (
     normalize_problem,
 )
 from qudo_solver.qudo_solver_core.solution import SolutionClass
+from qudo_solver.solvers.smvc.smvc_nodes import (
+    last_tensor,
+    new_initial_tensor,
+    node_0,
+    node_grow,
+    node_intermediate,
+)
 
 
 def solver_smvc(
@@ -78,9 +78,10 @@ def solver_smvc(
         dits=dits, 
         n_neighbors=n_neighbors, 
         tau=tau)
-
     # Perform the tensor network contraction
-
+    # for tensor in tensor_network:
+    #     print("tensor")
+    #     print(tensor)
     result_contraction, intermediate_tensors = tensor_network_contraction(tensor_network)
  
     # Set the first solution based on the contraction result

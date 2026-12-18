@@ -263,6 +263,82 @@ def solver_vectorized_dynamic_programming(
     )
 
 
+def _two_distinct_minima(costs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Reduce the first axis, excluding ties with the minimum from second place."""
+    best = np.min(costs, axis=0)
+    second = np.min(np.where(costs > best, costs, np.inf), axis=0)
+    return best, second
+
+
+def solver_dynamic_programming_two_best_costs(
+    q_matrix: List[List[float]],
+    q_row: List[float],
+    dits: int,
+    n_neighbors: int,
+) -> tuple[float, float | None]:
+    """Return the optimum and the next strictly greater attainable cost.
+
+    Retain the two smallest distinct accumulated costs per boundary state.
+    Every continuation adds the same cost to paths sharing that state, so
+    more expensive paths cannot supply either of the two best final costs.
+    Equal-cost assignments count as one cost level. Comparisons use strict
+    float ordering, with no tolerance or rounding of nearby distinct costs.
+
+    All-zero assignments are feasible, as in the default vectorized solver.
+    If every assignment has the same cost, the second result is ``None``.
+    Only costs are returned; no assignments or backpointers are stored.
+    Time is O(n * d**(k+1) + n * k * d**k), and memory is O(d**k).
+    """
+    _validate_inputs(q_matrix, q_row, dits, n_neighbors)
+    values = np.arange(dits, dtype=np.float64)
+    values_squared = values * values
+    best = np.asarray(0.0)
+    second = np.asarray(np.inf)
+
+    for position, (row, linear_coefficient) in enumerate(zip(q_matrix, q_row)):
+        boundary_width = min(position, n_neighbors)
+        interaction_count = len(row) - 1
+        interaction_field = np.zeros(best.shape, dtype=np.float64)
+        first_relevant_axis = boundary_width - interaction_count
+        for offset, coefficient in enumerate(row[:-1]):
+            shape = [1] * boundary_width
+            shape[first_relevant_axis + offset] = dits
+            interaction_field += float(coefficient) * values.reshape(shape)
+
+        diagonal = float(row[-1])
+        linear = float(linear_coefficient)
+        if n_neighbors == 0:
+            local_costs = diagonal * values_squared + linear * values
+            candidates = np.concatenate((best + local_costs, second + local_costs))
+            best, second = _two_distinct_minima(candidates)
+            continue
+
+        growing = boundary_width < n_neighbors
+        next_shape = best.shape + (dits,) if growing else best.shape
+        next_best = np.empty(next_shape, dtype=np.float64)
+        next_second = np.empty(next_shape, dtype=np.float64)
+        for value in range(dits):
+            local_cost = (
+                diagonal * values_squared[value]
+                + linear * values[value]
+                + values[value] * interaction_field
+            )
+            if growing:
+                next_best[..., value] = best + local_cost
+                next_second[..., value] = second + local_cost
+            else:
+                candidates = np.concatenate((best + local_cost, second + local_cost))
+                next_best[..., value], next_second[..., value] = (
+                    _two_distinct_minima(candidates)
+                )
+        best, second = next_best, next_second
+
+    optimum, next_cost = _two_distinct_minima(
+        np.concatenate((best.ravel(), second.ravel()))
+    )
+    return float(optimum), float(next_cost) if np.isfinite(next_cost) else None
+
+
 # Convenience alias if you prefer the noun order used by the existing solver.
 solver_dynamic_programming_vectorized = solver_vectorized_dynamic_programming
 
@@ -270,4 +346,5 @@ solver_dynamic_programming_vectorized = solver_vectorized_dynamic_programming
 __all__ = [
     "solver_vectorized_dynamic_programming",
     "solver_dynamic_programming_vectorized",
+    "solver_dynamic_programming_two_best_costs",
 ]

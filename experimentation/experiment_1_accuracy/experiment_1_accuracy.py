@@ -4,7 +4,9 @@ import json
 import sys
 from pathlib import Path
 
-from qudo_solver.solvers.dynamic_programming.vectorized_dynamic_programin import solver_dynamic_programming_vectorized
+from qudo_solver.solvers.dynamic_programming.vectorized_dynamic_programin import (
+    solver_dynamic_programming_vectorized,
+)
 from qudo_solver.solvers.smvc.smvc import solver_smvc
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
